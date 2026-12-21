@@ -1,0 +1,66 @@
+{
+  "name": "ytmusic-windows",
+  "productName": "YouTube Music",
+  "version": "2.0.0",
+  "description": "Appli YouTube Music pour Windows avec interface façon Spotify et overlay global",
+  "main": "src/main.js",
+  "author": "Sanawo-Iluvatar",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "mock": "node -e \"process.env.YTM_MOCK=1;require('child_process').spawn(require('electron'),['.'],{stdio:'inherit',env:process.env})\"",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.sanawo.ytmusic",
+    "productName": "YouTube Music",
+    "artifactName": "YouTube-Music-${version}-${arch}-${target}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json",
+      "!src/mock.js",
+      "!src/dev-shots.js"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "YouTube Music",
+      "installerLanguages": [
+        "fr_FR"
+      ],
+      "language": "1036"
+    },
+    "portable": {
+      "artifactName": "YouTube-Music-${version}-portable.exe"
+    }
+  }
+}

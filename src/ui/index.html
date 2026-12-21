@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.googleusercontent.com https://*.ggpht.com https://*.ytimg.com; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src 'none'">
+<title>YouTube Music</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header id="top">
+    <div class="top-left">
+      <img class="logo" src="../../assets/icon.png" alt="">
+      <button class="ib nav-btn" id="back" title="Retour (Alt+←)" data-act="back"></button>
+      <button class="ib nav-btn" id="fwd" title="Suivant (Alt+→)" data-act="fwd"></button>
+    </div>
+    <div class="top-center">
+      <button class="home-btn" id="homeBtn" title="Accueil" data-act="go" data-view="home"></button>
+      <label class="searchbox" id="searchbox">
+        <span class="s-ic"></span>
+        <input id="q" type="search" placeholder="Que souhaitez-vous écouter ?" autocomplete="off" spellcheck="false">
+        <button class="ib s-clear" id="qClear" title="Effacer" data-act="clear-search"></button>
+      </label>
+      <div id="suggest" class="suggest" hidden></div>
+    </div>
+    <div class="top-right">
+      <button class="ib" id="overlayBtn" data-act="overlay" title="Overlay"></button>
+      <button class="pill-white" id="loginBtn" data-act="login" hidden>Se connecter</button>
+      <button class="avatar" id="avatar" data-act="account" title="Compte"></button>
+    </div>
+  </header>
+
+  <aside id="side">
+    <div class="side-head">
+      <button class="side-title" data-act="toggle-side" title="Réduire la bibliothèque"><span class="lib-ic"></span><span class="lbl">Bibliothèque</span></button>
+    </div>
+    <div class="side-chips" id="sideChips"></div>
+    <div class="side-list" id="sideList"></div>
+  </aside>
+
+  <main id="main">
+    <div id="stickyBar" class="sticky-bar"></div>
+    <div id="view"></div>
+  </main>
+
+  <aside id="right" hidden></aside>
+
+  <footer id="bar">
+    <div class="np">
+      <div class="np-cover" id="npCover" data-act="toggle-now"></div>
+      <div class="np-meta">
+        <div class="np-title" id="npTitle"></div>
+        <div class="np-artist" id="npArtist"></div>
+      </div>
+      <button class="ib np-like" id="npLike" data-act="like" title="Ajouter aux titres likés"></button>
+    </div>
+    <div class="ctrl">
+      <div class="ctrl-btns">
+        <button class="ib" id="bShuffle" data-act="shuffle" title="Lecture aléatoire"></button>
+        <button class="ib" id="bPrev" data-act="prev" title="Précédent"></button>
+        <button class="play-big" id="bPlay" data-act="toggle" title="Lecture"></button>
+        <button class="ib" id="bNext" data-act="next" title="Suivant"></button>
+        <button class="ib" id="bRepeat" data-act="repeat" title="Répéter"></button>
+      </div>
+      <div class="ctrl-prog">
+        <span class="time" id="tCur">0:00</span>
+        <div class="range" id="prog"><div class="rail"><div class="fill" id="progFill"></div></div><div class="knob" id="progKnob"></div></div>
+        <span class="time" id="tDur">0:00</span>
+      </div>
+    </div>
+    <div class="extra">
+      <button class="ib" id="bNow" data-act="toggle-now" title="Vue En lecture"></button>
+      <button class="ib" id="bLyrics" data-act="lyrics" title="Paroles"></button>
+      <button class="ib" id="bQueue" data-act="toggle-queue" title="File d'attente"></button>
+      <button class="ib" id="bVol" data-act="mute" title="Couper le son"></button>
+      <div class="range vol" id="vol"><div class="rail"><div class="fill" id="volFill"></div></div><div class="knob" id="volKnob"></div></div>
+      <button class="ib" id="bOverlay" data-act="overlay" title="Overlay"></button>
+    </div>
+  </footer>
+
+  <div id="menu" class="menu" hidden></div>
+  <div id="toast" class="toast"></div>
+  <div id="tip" class="tip"></div>
+
+  <script src="icons.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

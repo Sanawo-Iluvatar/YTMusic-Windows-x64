@@ -238,8 +238,8 @@
         return h ? { name: txt(h.accountName), handle: txt(h.channelHandle), photo: thumbOf(h.accountPhoto, 120) } : null;
       } catch { return null; }
     },
-    async home(tok) {
-      const r = tok ? await browseCont(tok) : await call('browse', { browseId: 'FEmusic_home' });
+    async home(tok, params) {
+      const r = tok ? await browseCont(tok) : await call('browse', { browseId: 'FEmusic_home', ...(params ? { params } : {}) });
       const chips = tok ? [] : (first(r, 'chipCloudRenderer', 12)?.chips || []).map((c) => ({ text: txt(c.chipCloudChipRenderer?.text), nav: navOf(c.chipCloudChipRenderer?.navigationEndpoint) })).filter((c) => c.nav);
       return { sections: parseSections(r.continuationContents || r.contents), cont: pageCont(r.continuationContents || r.contents), chips };
     },
@@ -353,6 +353,17 @@
         ad: p.classList.contains('ad-showing'), vol: p.getVolume?.() ?? 100, muted: !!p.isMuted?.() };
     },
   };
+
+  // la fenêtre est cachée : on fait croire à la page qu'elle est visible, et on répond « oui » à « Vous êtes toujours là ? »
+  try {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    document.addEventListener('visibilitychange', (e) => e.stopImmediatePropagation(), true);
+  } catch {}
+  setInterval(() => {
+    const d = document.querySelector('ytmusic-you-there-renderer, yt-confirm-dialog-renderer');
+    if (d && d.offsetParent !== null) { const b = d.querySelector('button, yt-button-renderer, tp-yt-paper-button'); b && b.click(); }
+  }, 5000);
 
   window.__ytm = { api, player, _parseSections: parseSections, _parseItem: parseItem, _parseHeader: parseHeader };
   true;

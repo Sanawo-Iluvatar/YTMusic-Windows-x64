@@ -17,7 +17,8 @@ const ROOT = path.join(__dirname, '..');
 const ICON = path.join(ROOT, 'assets', 'icon.png');
 
 // Google refuse la connexion si on se présente comme Electron/Chromium
-app.commandLine.appendSwitch('disable-features', 'UserAgentClientHint');
+// (et on laisse les touches multimédia à l'appli, pour éviter un double déclenchement)
+app.commandLine.appendSwitch('disable-features', 'UserAgentClientHint,HardwareMediaKeyHandling');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
@@ -88,7 +89,7 @@ function createMain() {
   const b = settings.bounds || DEFAULTS.bounds;
   mainWin = new BrowserWindow({
     ...b, minWidth: 900, minHeight: 600, show: false, title: 'YouTube Music', icon: ICON, backgroundColor: '#000000',
-    titleBarStyle: 'hidden', titleBarOverlay: { color: '#000000', symbolColor: '#b3b3b3', height: 48 },
+    titleBarStyle: 'hidden', titleBarOverlay: { color: '#000000', symbolColor: '#b3b3b3', height: 56 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
   if (settings.maximized) mainWin.maximize();
@@ -412,7 +413,7 @@ function setupIpc() {
     settings, mock: MOCK, version: app.getVersion(), keyLabel: prettyKey(settings.overlayKey),
   }));
   ipcMain.handle('cmd', async (e, name, ...args) => {
-    if (!(name in queue)) throw new Error('commande inconnue');
+    if (!Object.prototype.hasOwnProperty.call(queue, name)) throw new Error('commande inconnue');
     return queue[name](...args);
   });
   ipcMain.handle('settings', (e, patch) => {
@@ -487,6 +488,8 @@ app.whenReady().then(async () => {
     if (!MOCK) engineReady.then(async () => { await playerCmd(`load(${JSON.stringify(current().videoId)})`); loadedId = current().videoId; await sleep(700); await playerCmd('pause()'); if (saved.t > 5) playerCmd(`seek(${saved.t})`); P.playing = false; sendPlayer(); }).catch(() => {});
   }
   poll();
+  if (process.env.YTM_SHOT) for (const w of [mainWin, overlay]) w.webContents.on('console-message', (e, level, msg, line, src) => { if (level >= 2) console.log('[console]', msg, src + ':' + line); });
+  if (process.env.YTM_SHOT) require('./dev-shots')({ mainWin, overlay, showOverlay, queue });
 });
 app.on('before-quit', () => { quitting = true; persistQueue(); });
 app.on('will-quit', () => globalShortcut.unregisterAll());
