@@ -111,6 +111,12 @@
         artistText: artists.length ? artists.map((a) => a.name).join(', ') : txt({ runs: by }).split(' • ')[0],
         album: albumOf(by), duration: txt(r.lengthText), thumb: thumbOf(r.thumbnail, 226), selected: !!r.selected };
     }
+    if (key === 'musicNavigationButtonRenderer') {
+      const nav = navOf(r.clickCommand);
+      const c = r.solid?.leftStripeColor;
+      const hex = c != null ? '#' + ((c >>> 0) & 0xffffff).toString(16).padStart(6, '0') : '#535353';
+      return nav ? { type: 'mood', title: txt(r.buttonText), color: hex, browseId: nav.browseId, params: nav.params } : null;
+    }
     if (key === 'musicMultiRowListItemRenderer') {
       const nav = navOf(r.onTap) || navOf(r.title?.runs?.[0]?.navigationEndpoint);
       return { type: nav?.kind === 'watch' ? 'song' : 'playlist', videoId: nav?.videoId, browseId: nav?.browseId, title: txt(r.title), subtitle: txt(r.subtitle), thumb: thumbOf(r.thumbnail) };
@@ -307,6 +313,10 @@
       else if (status === 'DISLIKE') await call('like/dislike', { target: { videoId } });
       else await call('like/removelike', { target: { videoId } });
       return true;
+    },
+    async moods() {
+      const r = await call('browse', { browseId: 'FEmusic_moods_and_genres' });
+      return { sections: parseSections(r.contents) };
     },
     async libraryPlaylists() {
       const r = await call('browse', { browseId: 'FEmusic_liked_playlists' });
