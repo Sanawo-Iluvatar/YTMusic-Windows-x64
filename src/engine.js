@@ -83,21 +83,23 @@
       const titleRun = cols[0]?.runs?.[0];
       const videoId = r.playlistItemData?.videoId || titleRun?.navigationEndpoint?.watchEndpoint?.videoId || navOf(playEpOf(r))?.videoId;
       const thumb = thumbOf(r.thumbnail, 226);
+      const rawParts = txt(cols[1]).split(' • ').map((x) => x.trim()).filter(Boolean);
+      const label = rawParts.length > 1 && LABELS.test(rawParts[0]) ? rawParts[0].toLowerCase() : '';
       if (videoId) {
         const subParts = cleanSub(cols[1]?.runs || []);
-        let dur = fixed.find(isDur) || subParts.find(isDur) || cols.map(txt).find(isDur) || '';
+        const dur = fixed.find(isDur) || subParts.find(isDur) || cols.map(txt).find(isDur) || '';
         const artists = artistsOf(allRuns);
         const album = albumOf(allRuns);
         const plays = cols[2] && !albumOf(cols[2].runs || []) ? txt(cols[2]) : '';
-        const artistText = artists.length ? artists.map((a) => a.name).join(', ') : subParts.filter((p) => !isDur(p) && p !== album?.name && !/vues|views|écoutes|plays/i.test(p))[0] || '';
-        return { type: 'song', videoId, playlistId: r.playlistItemData?.playlistSetVideoId ? undefined : undefined,
-          setVideoId: r.playlistItemData?.playlistSetVideoId,
-          title: txt(cols[0]), artists, artistText, album, duration: dur, thumb, explicit: explicitOf(r), plays,
-          video: (r.musicItemRendererDisplayPolicy || '') === '' && /vidéo|video/i.test(txt(cols[1]).split(' • ')[0] || '') };
+        const meta = /vues|views|lectures|écoutes|plays|^\d{4}$/i;
+        const artistText = subParts.filter((p) => !isDur(p) && p !== album?.name && !meta.test(p))[0] || artists.map((a) => a.name).join(', ');
+        return { type: 'song', videoId, setVideoId: r.playlistItemData?.playlistSetVideoId, label,
+          title: txt(cols[0]), artists, artistText, album, duration: dur, thumb, explicit: explicitOf(r), plays: meta.test(plays) ? plays : '',
+          video: /^vid/.test(label) };
       }
       const nav = navOf(r.navigationEndpoint);
       if (!nav) return null;
-      return { type: nav.kind === 'page' ? 'playlist' : nav.kind, browseId: nav.browseId, params: nav.params, title: txt(cols[0]),
+      return { type: nav.kind === 'page' ? 'playlist' : nav.kind, browseId: nav.browseId, params: nav.params, title: txt(cols[0]), label,
         subtitle: cleanSub(cols[1]?.runs || []).join(' • '), thumb, round: nav.kind === 'artist', play: navOf(playEpOf(r)) };
     }
 
@@ -251,7 +253,25 @@
     async search(query, params) {
       const r = await call('search', { query, ...(params ? { params } : {}) });
       const chips = (first(r, 'chipCloudRenderer', 12)?.chips || []).map((c) => ({ text: txt(c.chipCloudChipRenderer?.text), params: c.chipCloudChipRenderer?.navigationEndpoint?.searchEndpoint?.params })).filter((c) => c.params);
-      return { sections: parseSections(r.contents), chips };
+      const sections = parseSections(r.contents);
+      const top = sections.find((x) => x.kind === 'top');
+      if (top && top.top.type === 'artist') top.items.forEach((i) => { if (!i.artistText) i.artistText = top.top.title; });
+      // nouveau format : un résultat par itemSectionRenderer, sans titre de rubrique
+      const loose = [];
+      const walk = (o) => { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) return o.forEach(walk);
+        for (const k in o) { if (k === 'itemSectionRenderer') (o[k].contents || []).forEach((c) => { const it = parseItem(c); if (it) loose.push(it); }); else if (!SHELVES.includes(k)) walk(o[k]); } };
+      walk(r.contents);
+      if (loose.length) {
+        const groups = [
+          ['Titres', 'list', (i) => i.type === 'song' && !i.video],
+          ['Artistes', 'cards', (i) => i.type === 'artist'],
+          ['Albums', 'cards', (i) => i.type === 'album'],
+          ['Playlists', 'cards', (i) => i.type === 'playlist'],
+          ['Vidéos', 'list', (i) => i.type === 'song' && i.video],
+        ];
+        for (const [title, kind, f] of groups) { const items = loose.filter(f); if (items.length) sections.push({ kind, title, items }); }
+      }
+      return { sections, chips };
     },
     async suggest(input) {
       const r = await call('music/get_search_suggestions', { input });
