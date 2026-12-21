@@ -19,7 +19,7 @@
   "build": {
     "appId": "com.sanawo.ytmusic",
     "productName": "YouTube Music",
-    "artifactName": "YouTube-Music-${version}-${arch}-${target}.${ext}",
+    "artifactName": "YouTube-Music-${version}-installeur.${ext}",
     "directories": {
       "output": "dist"
     },
