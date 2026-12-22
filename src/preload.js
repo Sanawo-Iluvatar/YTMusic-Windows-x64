@@ -1,7 +1,7 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
-const EVENTS = ['player', 'queue', 'auth', 'toast', 'settings', 'navigate', 'engine', 'overlay'];
+const EVENTS = ['player', 'queue', 'auth', 'toast', 'settings', 'navigate', 'engine', 'overlay', 'login-blocked'];
 
 contextBridge.exposeInMainWorld('ytm', {
   api: (method, ...args) => ipcRenderer.invoke('api', method, ...args),
@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('ytm', {
   setSettings: (patch) => ipcRenderer.invoke('settings', patch),
   login: () => ipcRenderer.invoke('login'),
   logout: () => ipcRenderer.invoke('logout'),
+  importCookies: (text) => ipcRenderer.invoke('import-cookies', text),
+  openInBrowser: () => ipcRenderer.send('open-ytm-browser'),
   win: (action) => ipcRenderer.send('win', action),
   navigateMain: (route) => ipcRenderer.send('navigate-main', route),
   copy: (text) => ipcRenderer.send('copy', text),

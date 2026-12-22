@@ -22,6 +22,8 @@ module.exports = async function shots({ mainWin, overlay, showOverlay, queue }) 
   await js(`(()=>{const el=document.querySelector('.card'); const r=el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:r.left+60,clientY:r.top+60}));})()`);
   nav({ v: 'home' }); await wait(1500);
   await js(`(()=>{const el=document.querySelector('.qgrid .trk'); const r=el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:r.left+120,clientY:r.top+20}));})()`); await wait(400); await snap(mainWin, '11-menu');
+  await js(`document.querySelector('[data-act="login"]')?.click() || document.querySelector('#avatar') && window.dispatchEvent(new Event('x'))`);
+  mainWin.webContents.send('login-blocked', {}); await wait(800); await snap(mainWin, '14-connexion');
   showOverlay(); await wait(1200); await snap(overlay, '12-overlay');
   await overlay.webContents.executeJavaScript(`(()=>{const q=document.querySelector('#q'); q.value='stro'; q.dispatchEvent(new Event('input'));})()`); await wait(900); await snap(overlay, '13-overlay-recherche');
   const errs = await js(`window.__errs || []`);

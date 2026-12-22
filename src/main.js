@@ -66,7 +66,14 @@ function createEngine() {
     } catch (e) { console.error('injection', e); }
   };
   engine.webContents.on('did-finish-load', inject);
-  engine.webContents.on('did-navigate', (e, url) => { if (!url.startsWith('https://music.youtube.com')) resetEngineReady(); });
+  engine.webContents.on('did-navigate', (e, url) => {
+    if (!url.startsWith('https://music.youtube.com')) resetEngineReady();
+    // Google refuse les connexions dans les applis : on bascule sur l'import depuis le navigateur
+    if (/accounts\.google\.com\/.*(rejected|disallowed|unsupported)/i.test(url)) {
+      engine.hide(); engine.loadURL(HOME_URL);
+      showMain(); broadcast('login-blocked', {});
+    }
+  });
   engine.webContents.on('render-process-gone', () => { resetEngineReady(); setTimeout(() => engine.loadURL(HOME_URL), 1000); });
   engine.on('close', (e) => { if (!quitting) { e.preventDefault(); engine.hide(); if (!engine.webContents.getURL().startsWith('https://music.youtube.com')) engine.loadURL(HOME_URL); } });
   // la page de consentement des cookies : on refuse tout automatiquement (option la plus respectueuse)
@@ -433,6 +440,34 @@ function setupIpc() {
     engine.loadURL('https://accounts.google.com/ServiceLogin?ltmpl=music&service=youtube&passive=true&continue=' + encodeURIComponent('https://www.youtube.com/signin?action_handle_signin=true&next=' + encodeURIComponent(HOME_URL)));
     engine.setSize(520, 720); engine.center(); engine.show();
   });
+  // Connexion fiable : l'utilisateur colle l'en-tête « cookie » copié depuis son navigateur, où il est déjà connecté.
+  // Les cookies restent uniquement dans la session de l'appli, sur ce PC.
+  ipcMain.handle('import-cookies', async (e, raw) => {
+    if (MOCK) return { ok: true, loggedIn: true };
+    let text = String(raw || '').trim().replace(/^cookie:\s*/i, '').replace(/^["']|["']$/g, '');
+    const pairs = text.split(/;\s*/).map((p) => { const i = p.indexOf('='); return i > 0 ? [p.slice(0, i).trim(), p.slice(i + 1).trim()] : null; })
+      .filter((p) => p && /^[\w.\-]+$/.test(p[0]) && p[1] && !/[\s;]/.test(p[1]));
+    const names = new Set(pairs.map((p) => p[0]));
+    if (!(names.has('SAPISID') || names.has('__Secure-3PAPISID')) || !(names.has('SID') || names.has('__Secure-3PSID'))) {
+      return { ok: false, error: "Ce texte ne ressemble pas aux cookies d'une session YouTube Music connectée. Vérifie que tu as copié la valeur « cookie » d'une requête vers music.youtube.com, en étant connecté." };
+    }
+    const ses = session.fromPartition('persist:ytm');
+    const exp = Math.floor(Date.now() / 1000) + 3600 * 24 * 400;
+    for (const [name, value] of pairs) {
+      const host = name.startsWith('__Host-');
+      const c = { url: 'https://music.youtube.com/', name, value, path: '/', secure: true, sameSite: 'no_restriction', expirationDate: exp, httpOnly: !/APISID$/.test(name) };
+      if (!host) c.domain = '.youtube.com';
+      try { await ses.cookies.set(c); } catch {}
+    }
+    try { await ses.cookies.flushStore(); } catch {}
+    resetEngineReady();
+    engine.loadURL(HOME_URL);
+    await Promise.race([engineReady, sleep(25000)]);
+    const st = await safeApi('status').catch(() => ({ loggedIn: false }));
+    broadcast('auth', st);
+    return st.loggedIn ? { ok: true, loggedIn: true } : { ok: false, error: "Les cookies ont été importés mais YouTube ne reconnaît pas la session. Recopie-les depuis une page music.youtube.com fraîchement rechargée." };
+  });
+  ipcMain.on('open-ytm-browser', () => shell.openExternal(HOME_URL));
   ipcMain.handle('logout', async () => {
     if (MOCK) return;
     await session.fromPartition('persist:ytm').clearStorageData({ storages: ['cookies', 'localstorage', 'indexdb', 'cachestorage'] });

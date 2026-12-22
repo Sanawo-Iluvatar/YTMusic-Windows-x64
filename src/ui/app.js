@@ -665,7 +665,7 @@
   });
   const link = (it) => it.videoId ? `https://music.youtube.com/watch?v=${it.videoId}` : it.browseId?.startsWith('VL') ? `https://music.youtube.com/playlist?list=${it.browseId.slice(2)}` : it.browseId?.startsWith('UC') ? `https://music.youtube.com/channel/${it.browseId}` : it.browseId ? `https://music.youtube.com/browse/${it.browseId}` : '';
   async function playlistTargets(videoId) {
-    if (!S.auth.loggedIn) return [{ label: 'Connecte-toi d\'abord', icon: 'user', run: () => window.ytm.login() }];
+    if (!S.auth.loggedIn) return [{ label: 'Connecte-toi d\'abord', icon: 'user', run: () => openLogin() }];
     if (!S.lib.playlists) S.lib.playlists = await window.ytm.api('libraryPlaylists').catch(() => []);
     const mine = S.lib.playlists.filter((p) => p.browseId !== 'VLLM' && !/^VLRD/.test(p.browseId));
     return mine.length ? mine.slice(0, 40).map((p) => ({ label: p.title, icon: 'note', run: () => run(window.ytm.api('addToPlaylist', p.browseId, videoId), `Ajouté à « ${p.title} »`) })) : [{ label: 'Aucune playlist', icon: 'note' }];
@@ -745,7 +745,7 @@
     jump: (el) => { const d = got(el); if (d?.qIndex === S.queue.index) window.ytm.cmd('toggle'); else if (d?.qIndex != null) window.ytm.cmd('jump', d.qIndex); },
     'clear-queue': () => window.ytm.cmd('clear'),
     overlay: () => window.ytm.win('overlay-toggle'),
-    login: () => window.ytm.login(), logout: () => run(window.ytm.logout(), 'Déconnecté'),
+    login: () => openLogin(), 'login-window': () => { closeLogin(); window.ytm.login(); }, 'open-browser': () => window.ytm.openInBrowser(), 'close-login': () => closeLogin(), 'do-import': () => doImport(), logout: () => run(window.ytm.logout(), 'Déconnecté'),
     account: () => go({ v: 'settings' }),
     'toggle-side': () => { document.body.classList.toggle('side-mini'); window.ytm.setSettings({ sidebarCollapsed: document.body.classList.contains('side-mini') }); },
     'lib-filter': (el) => { S.libFilter = el.dataset.k2; renderSide(); if (!S.lib[S.libFilter]?.length) loadLib(S.libFilter); },
@@ -779,7 +779,7 @@
   document.addEventListener('keydown', (e) => {
     const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName);
     if (recording) return;
-    if (e.key === 'Escape') { closeMenu(); hideSuggest(); }
+    if (e.key === 'Escape') { closeMenu(); hideSuggest(); if ($('#login') && !$('#login').hidden) closeLogin(); }
     if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); return back(); }
     if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); return fwd(); }
     if (e.ctrlKey && (e.key === 'l' || e.key === 'k' || e.key === 'f')) { e.preventDefault(); qIn.focus(); qIn.select(); return; }
@@ -841,6 +841,44 @@
       loadLib('playlists');
     }
   }
+
+
+  /* ---------- Connexion (import depuis le navigateur) ---------- */
+  function openLogin(blocked) {
+    let d = $('#login');
+    if (!d) { d = document.createElement('div'); d.id = 'login'; d.className = 'modal-wrap'; document.body.appendChild(d); }
+    d.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="lgT">
+      <button class="ib modal-x" data-act="close-login" title="Fermer">${I('close')}</button>
+      <h2 id="lgT">Connecte ton compte YouTube Music</h2>
+      ${blocked ? '<p class="warn">Google a refusé la connexion dans la fenêtre de l\'appli. Pas de souci : cette méthode-ci marche à tous les coups.</p>' : ''}
+      <p class="lead">Google bloque les connexions directes dans les applis comme celle-ci. On récupère donc la session de ton navigateur, où tu es déjà connecté. Ça prend une minute, une seule fois.</p>
+      <ol class="steps">
+        <li><b>Ouvre YouTube Music dans ton navigateur</b> (Chrome, Edge ou Firefox) et vérifie que tu es connecté.<button class="outline" data-act="open-browser">Ouvrir dans mon navigateur</button></li>
+        <li><b>Appuie sur F12</b>, va dans l'onglet <kbd>Réseau</kbd> (ou <kbd>Network</kbd>), tape <kbd>browse</kbd> dans le champ de filtre, puis recharge la page avec <kbd>F5</kbd>.</li>
+        <li><b>Clique sur une ligne « browse »</b>, puis dans <kbd>En-têtes</kbd> → <kbd>En-têtes de requête</kbd>, fais un clic droit sur la ligne <kbd>cookie</kbd> → <kbd>Copier la valeur</kbd>.</li>
+        <li><b>Colle-la ci-dessous</b> et valide.</li>
+      </ol>
+      <textarea id="ckIn" placeholder="Colle ici la valeur de « cookie » (elle commence souvent par VISITOR_INFO1_LIVE=… ou __Secure-…)" spellcheck="false" autocomplete="off"></textarea>
+      <p class="fine">Ce texte donne accès à ton compte : ne le partage avec personne, ni dans un chat. L'appli le garde uniquement sur ton PC, dans sa propre session.</p>
+      <div class="modal-foot"><button class="linkbtn" data-act="login-window">Essayer quand même la fenêtre Google</button><button class="pill-white" id="ckGo" data-act="do-import">Se connecter</button></div>
+      <div class="modal-err" id="ckErr" hidden></div>
+    </div>`;
+    d.hidden = false;
+    requestAnimationFrame(() => d.classList.add('in'));
+    setTimeout(() => $('#ckIn')?.focus(), 50);
+  }
+  function closeLogin() { const d = $('#login'); if (d) { d.classList.remove('in'); setTimeout(() => { d.hidden = true; d.innerHTML = ''; }, 160); } }
+  async function doImport() {
+    const ta = $('#ckIn'), btn = $('#ckGo'), err = $('#ckErr');
+    if (!ta.value.trim()) { ta.focus(); return; }
+    btn.disabled = true; btn.textContent = 'Connexion…'; err.hidden = true;
+    const r = await window.ytm.importCookies(ta.value).catch((e) => ({ ok: false, error: String(e?.message || e) }));
+    ta.value = '';
+    if (r.ok) { closeLogin(); toast('Connecté à YouTube Music'); return; }
+    btn.disabled = false; btn.textContent = 'Se connecter';
+    err.textContent = r.error || 'La connexion a échoué.'; err.hidden = false;
+  }
+  window.ytm.on('login-blocked', () => openLogin(true));
 
   /* ---------- Démarrage ---------- */
   window.ytm.on('player', onPlayer);
