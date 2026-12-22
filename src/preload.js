@@ -1,13 +1,14 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
-const EVENTS = ['player', 'queue', 'auth', 'toast', 'settings', 'navigate', 'engine', 'overlay', 'login-blocked'];
+const EVENTS = ['player', 'queue', 'auth', 'toast', 'settings', 'navigate', 'engine', 'overlay', 'login-blocked', 'recent'];
 
 contextBridge.exposeInMainWorld('ytm', {
   api: (method, ...args) => ipcRenderer.invoke('api', method, ...args),
   cmd: (name, ...args) => ipcRenderer.invoke('cmd', name, ...args),
   color: (url) => ipcRenderer.invoke('color', url),
   getState: () => ipcRenderer.invoke('getState'),
+  getRecent: () => ipcRenderer.invoke('getRecent'),
   setSettings: (patch) => ipcRenderer.invoke('settings', patch),
   login: () => ipcRenderer.invoke('login'),
   logout: () => ipcRenderer.invoke('logout'),
@@ -17,7 +18,6 @@ contextBridge.exposeInMainWorld('ytm', {
   navigateMain: (route) => ipcRenderer.send('navigate-main', route),
   copy: (text) => ipcRenderer.send('copy', text),
   external: (url) => ipcRenderer.send('external', url),
-  dragOverlay: (dx, dy) => ipcRenderer.send('overlay-drag', { dx, dy }),
   on: (ev, cb) => {
     if (!EVENTS.includes(ev)) return () => {};
     const h = (e, data) => cb(data);

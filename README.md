@@ -7,9 +7,9 @@ Appli de bureau non officielle pour **YouTube Music**, avec une interface entiè
 - **Interface maison** : accueil, recherche avec suggestions, parcourir par humeur/genre, albums, playlists, artistes, paroles, bibliothèque dans la colonne de gauche.
 - **Ton compte YouTube Music** : playlists, titres likés, abonnements, recommandations.
 - **File d'attente gérée par l'appli** : lire ensuite, ajouter à la file, glisser-déposer pour réordonner, aléatoire, répéter, radio infinie.
-- **Overlay global** (par défaut `Ctrl + Alt + M`) : pochette, contrôles, volume, recherche rapide et « À suivre », toujours au premier plan. Épinglable et déplaçable.
+- **Overlay permanent** : mini-lecteur toujours affiché, redimensionnable à volonté (il s'adapte à la taille), au premier plan si tu veux. Pochette, contrôles, volume, recherche rapide et « À suivre ».
 - Touches multimédia du clavier, boutons dans l'aperçu de la barre des tâches, icône dans la zone de notification.
-- Couleur d'accent au choix, reprise de la dernière file d'attente au démarrage, lancement avec Windows (option).
+- « Écoutés récemment » sur l'accueil, couleur d'accent au choix, reprise de la dernière file d'attente au démarrage, lancement avec Windows (option).
 
 ## Installation
 

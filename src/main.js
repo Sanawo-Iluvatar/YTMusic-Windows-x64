@@ -3,7 +3,7 @@
  * YouTube Music pour Windows — processus principal
  *  - fenêtre « moteur » cachée : music.youtube.com (connexion, API, lecture audio)
  *  - fenêtre principale : interface maison (src/ui)
- *  - overlay : mini-lecteur toujours au premier plan, ouvert par raccourci global (src/overlay)
+ *  - overlay : mini-lecteur permanent, redimensionnable, toujours au premier plan (src/overlay)
  *  - la file d'attente est gérée ici, c'est la seule source de vérité
  */
 const { app, BrowserWindow, ipcMain, globalShortcut, Tray, Menu, nativeImage, session, shell, net, screen, clipboard, Notification } = require('electron');
@@ -28,6 +28,7 @@ const DEFAULTS = {
   accent: '#ff2d46', overlayKey: 'Control+Alt+M', closeToTray: true, startWithWindows: false,
   overlayAutoHide: true, notifications: false, volume: 80, muted: false,
   bounds: { width: 1360, height: 860 }, maximized: false, overlayPos: null, overlayPinned: false,
+  overlayVisible: false, overlayBounds: null, overlayOnTop: true,
   sidebarCollapsed: false, rightPanel: null,
 };
 let settings = { ...DEFAULTS };
@@ -96,7 +97,7 @@ function createMain() {
   const b = settings.bounds || DEFAULTS.bounds;
   mainWin = new BrowserWindow({
     ...b, minWidth: 900, minHeight: 600, show: false, title: 'YouTube Music', icon: ICON, backgroundColor: '#000000',
-    titleBarStyle: 'hidden', titleBarOverlay: { color: '#000000', symbolColor: '#b3b3b3', height: 56 },
+    titleBarStyle: 'hidden', titleBarOverlay: { color: '#000000', symbolColor: '#b3b3b3', height: 64 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
   if (settings.maximized) mainWin.maximize();
@@ -112,32 +113,34 @@ function createMain() {
 }
 
 function createOverlay() {
-  const W = 400, H = 620;
   const wa = screen.getPrimaryDisplay().workArea;
-  const pos = settings.overlayPos || { x: wa.x + wa.width - W - 24, y: wa.y + 24 };
+  const b = settings.overlayBounds || { width: 380, height: 600, x: wa.x + wa.width - 404, y: wa.y + 24 };
   overlay = new BrowserWindow({
-    width: W, height: H, x: pos.x, y: pos.y, show: false, frame: false, transparent: true, resizable: false, maximizable: false,
-    minimizable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, fullscreenable: false, backgroundColor: '#00000000',
+    ...b, minWidth: 280, minHeight: 96, show: false, frame: false, transparent: false, resizable: true, maximizable: false,
+    minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: settings.overlayOnTop, backgroundColor: '#121212',
+    roundedCorners: true, title: 'Overlay YouTube Music', icon: ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });
-  overlay.setAlwaysOnTop(true, 'screen-saver');
+  if (settings.overlayOnTop) overlay.setAlwaysOnTop(true, 'screen-saver');
   overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   overlay.loadFile(path.join(__dirname, 'overlay', 'overlay.html'));
-  overlay.on('blur', () => { if (settings.overlayAutoHide && !settings.overlayPinned && overlay.isVisible()) hideOverlay(); });
-  overlay.on('moved', () => { const [x, y] = overlay.getPosition(); settings.overlayPos = { x, y }; saveSettings(); });
+  const keep = debounce(() => { if (!overlay.isDestroyed()) { settings.overlayBounds = overlay.getBounds(); saveSettings(); } }, 300);
+  overlay.on('resize', keep); overlay.on('move', keep);
   overlay.on('close', (e) => { if (!quitting) { e.preventDefault(); hideOverlay(); } });
+  overlay.once('ready-to-show', () => { if (settings.overlayVisible) showOverlay(); });
 }
 function showOverlay() {
   if (!overlay) return;
-  // ramène l'overlay sur l'écran où se trouve la souris
-  const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const [x, y] = overlay.getPosition();
-  if (x < d.x || y < d.y || x > d.x + d.width - 100 || y > d.y + d.height - 100) overlay.setPosition(d.x + d.width - 424, d.y + 24);
-  overlay.showInactive(); overlay.focus();
+  // si l'overlay est hors de tous les écrans (écran débranché…), on le ramène sur l'écran principal
+  const b = overlay.getBounds();
+  const onScreen = screen.getAllDisplays().some((d) => { const w = d.workArea; return b.x + 60 > w.x && b.x < w.x + w.width - 60 && b.y + 20 > w.y && b.y < w.y + w.height - 40; });
+  if (!onScreen) { const w = screen.getPrimaryDisplay().workArea; overlay.setPosition(w.x + w.width - b.width - 24, w.y + 24); }
+  overlay.showInactive();
   overlay.webContents.send('overlay', { visible: true });
+  if (!settings.overlayVisible) { settings.overlayVisible = true; saveSettings(); }
 }
-function hideOverlay() { if (!overlay) return; overlay.webContents.send('overlay', { visible: false }); setTimeout(() => overlay.hide(), 140); }
-function toggleOverlay() { if (!overlay) return; overlay.isVisible() && overlay.isFocused() ? hideOverlay() : showOverlay(); }
+function hideOverlay() { if (!overlay) return; overlay.hide(); overlay.webContents.send('overlay', { visible: false }); settings.overlayVisible = false; saveSettings(); }
+function toggleOverlay() { if (!overlay) return; overlay.isVisible() ? hideOverlay() : showOverlay(); }
 function showMain(route) {
   if (!mainWin) return;
   if (mainWin.isMinimized()) mainWin.restore();
@@ -150,7 +153,7 @@ function broadcast(ch, data) {
 }
 
 /* ================= API (whitelist) ================= */
-const API = ['status', 'account', 'home', 'browse', 'search', 'suggest', 'next', 'nextCont', 'lyrics', 'like', 'moods', 'libraryPlaylists', 'library', 'addToPlaylist', 'subscribe'];
+const API = ['status', 'account', 'history', 'home', 'browse', 'search', 'suggest', 'next', 'nextCont', 'lyrics', 'like', 'moods', 'libraryPlaylists', 'library', 'addToPlaylist', 'subscribe'];
 let mock = null;
 async function safeApi(method, ...args) {
   if (!API.includes(method)) throw new Error('méthode inconnue');
@@ -159,6 +162,20 @@ async function safeApi(method, ...args) {
   return engine.webContents.executeJavaScript(`__ytm.api.${method}(...${JSON.stringify(args)})`);
 }
 const playerCmd = (js) => (MOCK ? Promise.resolve(null) : engineReady.then(() => engine.webContents.executeJavaScript(`__ytm.player.${js}`)));
+
+/* ================= Écoutés récemment ================= */
+let recent = [];
+const kindOfId = (id) => /^UC/.test(id) ? 'artist' : /^MPRE/.test(id) ? 'album' : 'playlist';
+function addRecent(t) {
+  const src = Q.source;
+  let e;
+  if (src?.route?.id) e = { key: src.route.id, type: src.type || kindOfId(src.route.id), title: String(src.title || '').replace(/^Radio · /, ''), browseId: src.route.id, thumb: src.thumb || t.thumb, subtitle: src.type === 'artist' || kindOfId(src.route.id) === 'artist' ? 'Artiste' : (src.subtitle || '') };
+  else e = { key: 'v:' + t.videoId, ...trackLite(t), type: 'song', subtitle: t.artistText };
+  if (recent[0]?.key === e.key) return;
+  recent = [e, ...recent.filter((x) => x.key !== e.key)].slice(0, 30);
+  saveRecent(); broadcast('recent', recent);
+}
+const saveRecent = debounce(() => { try { fs.writeFileSync(file('recents.json'), JSON.stringify(recent)); } catch {} }, 1000);
 
 /* ================= File d'attente & lecture ================= */
 const Q = {
@@ -195,6 +212,7 @@ async function loadIndex(i, { autoplay = true } = {}) {
   if (autoplay) await playerCmd(`load(${JSON.stringify(t.videoId)})`);
   else await playerCmd(`load(${JSON.stringify(t.videoId)})`).then(() => sleep(600)).then(() => playerCmd('pause()'));
   notifyTrack(t);
+  if (autoplay) addRecent(t);
   // infos du titre (j'aime, paroles) + prolongation de la radio
   safeApi('next', t.videoId).then((n) => {
     if (current() !== t) return;
@@ -385,7 +403,7 @@ function updateTray() {
     { label: 'Suivant', click: () => queue.next() },
     { label: 'Précédent', click: () => queue.prev() },
     { type: 'separator' },
-    { label: `Overlay  (${prettyKey(settings.overlayKey)})`, click: () => toggleOverlay() },
+    { label: overlay?.isVisible() ? "Masquer l'overlay" : "Afficher l'overlay", click: () => { toggleOverlay(); lastTrayKey = ''; updateTray(); } },
     { label: 'Ouvrir YouTube Music', click: () => showMain() },
     { type: 'separator' },
     { label: 'Quitter', click: () => { quitting = true; app.quit(); } },
@@ -395,7 +413,6 @@ const prettyKey = (k) => k.replace('CommandOrControl', 'Ctrl').replace('Control'
 function registerKeys() {
   globalShortcut.unregisterAll();
   const ok = {};
-  ok.overlay = safeReg(settings.overlayKey, toggleOverlay);
   safeReg('MediaPlayPause', () => queue.toggle());
   safeReg('MediaNextTrack', () => queue.next());
   safeReg('MediaPreviousTrack', () => queue.prev());
@@ -414,6 +431,7 @@ function notifyTrack(t) {
 function setupIpc() {
   ipcMain.handle('api', (e, method, ...args) => safeApi(method, ...args));
   ipcMain.handle('color', (e, url) => dominantColor(url));
+  ipcMain.handle('getRecent', () => recent);
   ipcMain.handle('getState', () => ({
     queue: { items: Q.items.map(trackLite), index: Q.index, shuffle: Q.shuffle, repeat: Q.repeat, source: Q.source },
     player: { playing: P.playing, t: P.t, d: P.d, ad: P.ad, vol: P.vol, muted: P.muted, like: P.like, lyricsId: P.lyricsId, at: Date.now(), track: trackLite(current()) },
@@ -428,9 +446,8 @@ function setupIpc() {
     for (const k of Object.keys(patch || {})) if (allowed.includes(k)) settings[k] = patch[k];
     saveSettings();
     let keyOk = true;
-    if ('overlayKey' in (patch || {})) keyOk = registerKeys().overlay;
     if ('startWithWindows' in (patch || {})) app.setLoginItemSettings({ openAtLogin: !!settings.startWithWindows, args: ['--hidden'] });
-    if ('overlayPinned' in (patch || {})) overlay?.setAlwaysOnTop(true, 'screen-saver');
+    if ('overlayOnTop' in (patch || {})) overlay?.setAlwaysOnTop(!!settings.overlayOnTop, 'screen-saver');
     lastTrayKey = ''; updateTray();
     broadcast('settings', { ...settings, keyLabel: prettyKey(settings.overlayKey) });
     return { ok: true, keyOk };
@@ -476,7 +493,7 @@ function setupIpc() {
   });
   ipcMain.on('win', (e, a) => {
     const w = BrowserWindow.fromWebContents(e.sender);
-    if (a === 'overlay-toggle') toggleOverlay();
+    if (a === 'overlay-toggle') { toggleOverlay(); lastTrayKey = ''; updateTray(); }
     else if (a === 'overlay-hide') hideOverlay();
     else if (a === 'open-main') showMain();
     else if (w && a === 'minimize') w.minimize();
@@ -484,7 +501,6 @@ function setupIpc() {
   ipcMain.on('navigate-main', (e, route) => { hideOverlay(); showMain(route); });
   ipcMain.on('copy', (e, text) => clipboard.writeText(String(text).slice(0, 500)));
   ipcMain.on('external', (e, url) => { if (/^https:\/\/(music\.youtube\.com|www\.youtube\.com|youtu\.be)\//.test(url)) shell.openExternal(url); });
-  ipcMain.on('overlay-drag', (e, { dx, dy }) => { if (!overlay) return; const [x, y] = overlay.getPosition(); overlay.setPosition(Math.round(x + dx), Math.round(y + dy)); });
 }
 
 /* ================= Démarrage ================= */
@@ -492,6 +508,7 @@ app.on('second-instance', (e, argv) => showMain());
 app.whenReady().then(async () => {
   settings = { ...DEFAULTS, ...loadJSON('reglages.json', {}) };
   P.vol = settings.volume; P.muted = settings.muted;
+  recent = loadJSON('recents.json', []);
   const ses = session.fromPartition('persist:ytm');
   ses.setUserAgent(UA);
   ses.webRequest.onBeforeSendHeaders((d, cb) => {

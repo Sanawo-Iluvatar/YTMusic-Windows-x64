@@ -314,6 +314,10 @@
       else await call('like/removelike', { target: { videoId } });
       return true;
     },
+    async history() {
+      const r = await call('browse', { browseId: 'FEmusic_history' });
+      return { sections: parseSections(r.contents) };
+    },
     async moods() {
       const r = await call('browse', { browseId: 'FEmusic_moods_and_genres' });
       return { sections: parseSections(r.contents) };

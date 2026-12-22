@@ -73,7 +73,6 @@
     list.innerHTML = next.length ? `<div class="lh">À suivre</div>` + next.map((t, i) => row({ ...t, type: 'song', qIndex: q.index + 1 + i }, 'jump')).join('')
       : `<div class="empty">${q.items.length ? 'Fin de la file d\'attente' : 'Tape le nom d\'un titre ou d\'un artiste pour lancer la musique.'}</div>`;
   }
-  function setFoot() { $('#foot').innerHTML = `<kbd>${esc(S.keyLabel)}</kbd> afficher / masquer · <kbd>Espace</kbd> pause · <kbd>Échap</kbd> fermer`; }
 
   /* ---------- Progression ---------- */
   let progDrag = false, volDrag = false;
@@ -130,25 +129,14 @@
     renderList();
   }
   qIn.addEventListener('keydown', (e) => {
-    const rows = [...document.querySelectorAll('#list .it')];
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      if (!rows.length) return; e.preventDefault();
-      sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
-      rows.forEach((r, i) => r.classList.toggle('sel', i === sel)); rows[sel].scrollIntoView({ block: 'nearest' });
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      if (sel >= 0 && rows[sel]) rows[sel].click(); else if (qIn.value.trim()) fullSearch(qIn.value.trim());
-    } else if (e.key === 'Escape') {
-      e.stopPropagation();
-      if (qIn.value) { qIn.value = ''; S.results = null; renderList(); } else window.ytm.win('overlay-hide');
-    }
+    if (e.key === 'Enter') { e.preventDefault(); if (qIn.value.trim()) fullSearch(qIn.value.trim()); }
   });
   const toast = (() => { let t; const el = document.createElement('div'); el.className = 'toast'; $('#card').appendChild(el); return (x) => { el.textContent = x; el.classList.add('show'); clearTimeout(t); t = setTimeout(() => el.classList.remove('show'), 1800); }; })();
   const errText = (e) => String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
   /* ---------- Actions ---------- */
   const ACT = {
-    pin: () => { const v = !S.settings.overlayPinned; S.settings.overlayPinned = v; $('#pin').innerHTML = I(v ? 'pinFill' : 'pin'); $('#pin').classList.toggle('on', v); window.ytm.setSettings({ overlayPinned: v }); toast(v ? 'Overlay épinglé' : 'Overlay détaché'); },
+    pin: () => { const v = !S.settings.overlayOnTop; S.settings.overlayOnTop = v; applyAccent(); window.ytm.setSettings({ overlayOnTop: v }); toast(v ? 'Toujours au premier plan' : 'Plus au premier plan'); },
     close: () => window.ytm.win('overlay-hide'),
     toggle: () => window.ytm.cmd('toggle'), next: () => window.ytm.cmd('next'), prev: () => window.ytm.cmd('prev'),
     shuffle: () => window.ytm.cmd('setShuffle', !S.queue.shuffle), repeat: () => window.ytm.cmd('setRepeat'),
@@ -174,28 +162,16 @@
   $('#cover').addEventListener('click', () => window.ytm.win('open-main'));
   $('#title').addEventListener('click', () => { const t = S.player.track; if (t?.album?.id) window.ytm.navigateMain({ v: 'browse', id: t.album.id }); });
 
-  document.addEventListener('keydown', (e) => {
-    const typing = document.activeElement === qIn;
-    if (e.key === 'Escape') return window.ytm.win('overlay-hide');
-    if (typing) return;
-    if (e.code === 'Space') { e.preventDefault(); window.ytm.cmd('toggle'); }
-    else if (e.key === 'ArrowRight') window.ytm.cmd(e.ctrlKey ? 'next' : 'seek', e.ctrlKey ? undefined : Math.min(S.player.d, curT() + 10));
-    else if (e.key === 'ArrowLeft') window.ytm.cmd(e.ctrlKey ? 'prev' : 'seek', e.ctrlKey ? undefined : Math.max(0, curT() - 10));
-    else if (e.key === 'ArrowUp') { e.preventDefault(); window.ytm.cmd('volume', Math.min(100, (S.player.vol ?? 100) + 5)); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); window.ytm.cmd('volume', Math.max(0, (S.player.vol ?? 100) - 5)); }
-    else if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) { qIn.focus(); }
-  });
   const curT = () => { const p = S.player; return p.playing ? p.t + (Date.now() - p.at) / 1000 : p.t; };
 
   /* ---------- Événements ---------- */
   window.ytm.on('player', onPlayer);
   window.ytm.on('queue', onQueue);
-  window.ytm.on('settings', (s) => { S.settings = s; S.keyLabel = s.keyLabel || S.keyLabel; applyAccent(); setFoot(); });
+  window.ytm.on('settings', (s) => { S.settings = s; applyAccent(); });
   window.ytm.on('overlay', ({ visible: v }) => {
     visible = v;
     document.body.classList.toggle('in', v);
-    if (v) { qIn.focus(); qIn.select(); }
   });
-  function applyAccent() { if (/^#[0-9a-f]{3,8}$/i.test(S.settings.accent || '')) document.documentElement.style.setProperty('--accent', S.settings.accent); $('#pin').innerHTML = I(S.settings.overlayPinned ? 'pinFill' : 'pin'); $('#pin').classList.toggle('on', !!S.settings.overlayPinned); }
-  window.ytm.getState().then((st) => { S.settings = st.settings; S.keyLabel = st.keyLabel; applyAccent(); setFoot(); onQueue(st.queue); onPlayer(st.player); });
+  function applyAccent() { if (/^#[0-9a-f]{3,8}$/i.test(S.settings.accent || '')) document.documentElement.style.setProperty('--accent', S.settings.accent); $('#pin').innerHTML = I(S.settings.overlayOnTop ? 'pinFill' : 'pin'); $('#pin').classList.toggle('on', !!S.settings.overlayOnTop); $('#pin').dataset.tip = S.settings.overlayOnTop ? 'Ne plus garder au premier plan' : 'Garder au premier plan'; $('#pin').title = $('#pin').dataset.tip; }
+  window.ytm.getState().then((st) => { S.settings = st.settings; applyAccent(); onQueue(st.queue); onPlayer(st.player); visible = true; document.body.classList.add('in'); });
 })();

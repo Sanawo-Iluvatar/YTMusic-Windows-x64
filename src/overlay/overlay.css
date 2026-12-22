@@ -3,7 +3,7 @@
 :root { --accent: #ff2d46; --sub: rgba(255,255,255,.66); --c: #3a3a3a; color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
-body { font: 500 14px/1.4 'Figtree', 'Segoe UI', system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; user-select: none; padding: 10px; }
+body { font: 500 14px/1.4 'Figtree', 'Segoe UI', system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; user-select: none; padding: 0; background: #121212; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 input { font: inherit; color: inherit; }
 img { display: block; }
@@ -11,8 +11,7 @@ img { display: block; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
-.card { position: relative; height: 100%; border-radius: 16px; overflow: hidden; background: #121212; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 12px 32px rgba(0,0,0,.55); display: flex; flex-direction: column; padding: 0 16px 12px; opacity: 0; transform: translateY(-8px) scale(.98); transition: opacity .16s ease, transform .2s cubic-bezier(.3,0,0,1); }
-body.in .card { opacity: 1; transform: none; }
+.card { position: relative; height: 100vh; overflow: hidden; background: #121212; display: flex; flex-direction: column; padding: 0 16px 12px; }
 .bg { position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 85%, #000) 0%, color-mix(in srgb, var(--c) 35%, #121212) 46%, #121212 78%); transition: background .6s ease; z-index: 0; }
 .card > *:not(.bg) { position: relative; z-index: 1; }
 
@@ -28,7 +27,7 @@ body.in .card { opacity: 1; transform: none; }
 .head .ib .ic { width: 16px; height: 16px; }
 
 .now { display: flex; align-items: center; gap: 14px; margin-top: 2px; }
-.cover { width: 84px; height: 84px; border-radius: 8px; overflow: hidden; flex: none; background: rgba(255,255,255,.08); box-shadow: 0 8px 24px rgba(0,0,0,.5); cursor: pointer; }
+.cover { width: clamp(56px, 24vw, 140px); height: clamp(56px, 24vw, 140px); border-radius: 8px; overflow: hidden; flex: none; background: rgba(255,255,255,.08); box-shadow: 0 8px 24px rgba(0,0,0,.5); cursor: pointer; }
 .cover img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
 .cover img.ok { opacity: 1; }
 .meta { flex: 1; overflow: hidden; }
@@ -84,8 +83,6 @@ body.in .card { opacity: 1; transform: none; }
 .it .add { opacity: 0; }
 .it:hover .add { opacity: 1; }
 .empty { color: var(--sub); font-size: 13px; padding: 16px 8px; text-align: center; }
-.foot { font-size: 11px; color: rgba(255,255,255,.4); text-align: center; padding-top: 8px; }
-.foot kbd { font: 700 10.5px 'Figtree', sans-serif; background: rgba(255,255,255,.1); border-radius: 3px; padding: 2px 5px; color: rgba(255,255,255,.75); }
 .toast { position: absolute; left: 50%; bottom: 46px; transform: translate(-50%, 8px); background: #fff; color: #000; font-weight: 700; font-size: 13px; padding: 7px 12px; border-radius: 6px; opacity: 0; transition: opacity .15s, transform .2s; pointer-events: none; white-space: nowrap; z-index: 5; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; width: 12px; }
@@ -93,3 +90,35 @@ body.in .card { opacity: 1; transform: none; }
 .eq i:nth-child(2) { animation-delay: -.3s; } .eq i:nth-child(3) { animation-delay: -.6s; }
 @keyframes eq { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
 body.paused .eq i { animation-play-state: paused; }
+
+/* ---------- Tailles : l'overlay s'adapte quand on le redimensionne ---------- */
+@media (max-height: 470px) { .list { display: none; } }
+@media (max-height: 400px) { .search { display: none; } }
+@media (max-height: 320px) { .vol { display: none; } .cover { width: 64px; height: 64px; } }
+@media (max-height: 250px) {
+  .card { padding: 0 12px 8px; }
+  .head { height: 34px; }
+  .now { gap: 10px; }
+  .cover { width: 48px; height: 48px; border-radius: 6px; }
+  .title { font-size: 15px; -webkit-line-clamp: 1; }
+  .prog { margin-top: 8px; }
+  .btns { gap: 12px; margin-top: 2px; }
+  .play { width: 38px; height: 38px; }
+  .play .ic { width: 18px; height: 18px; }
+}
+@media (max-height: 175px) {
+  .card { flex-direction: row; flex-wrap: wrap; align-content: center; gap: 0 10px; padding: 0 10px; }
+  .card > .head { position: absolute; inset: 0; height: auto; margin: 0; z-index: 3; pointer-events: none; }
+  .card > .head .ib { pointer-events: auto; }
+  .head > *:not(.ib) { display: none; }
+  .head .ib { position: absolute; top: 4px; width: 22px; height: 22px; z-index: 2; }
+  .head #close { right: 4px; } .head #open { right: 28px; } .head #pin { right: 52px; }
+  .now { flex: 1 1 auto; margin: 0; order: 1; padding-right: 70px; }
+  .btns { order: 2; margin: 0; gap: 6px; }
+  .btns #shuffle, .btns #repeat { display: none; }
+  .prog { order: 3; flex-basis: 100%; margin-top: 4px; }
+  .prog .time { display: none; }
+  .like { display: none; }
+}
+@media (min-width: 560px) and (min-height: 480px) { .title { font-size: 22px; } }
+button, .range, input, .cover, .it, .search, .title, .artist { -webkit-app-region: no-drag; }

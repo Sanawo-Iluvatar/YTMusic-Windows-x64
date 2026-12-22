@@ -12,7 +12,7 @@
 
   /* ---------- État ---------- */
   const S = { player: { playing: false, t: 0, d: 0, at: Date.now() }, queue: { items: [], index: -1 }, settings: {}, auth: { loggedIn: false }, account: null,
-    lib: { playlists: null, albums: null, artists: null }, libFilter: 'playlists', right: null, lyricsCache: new Map() };
+    lib: { playlists: null, albums: null, artists: null }, libFilter: 'playlists', recent: [], right: null, lyricsCache: new Map() };
 
   // registre : relie les éléments HTML aux objets de données (évite de mettre du JSON dans le HTML)
   const REG = new Map(); let regN = 0;
@@ -132,7 +132,7 @@
   function shelf(sec, ctx = {}) {
     const items = sec.items || [];
     if (!items.length) return '';
-    const more = sec.more?.browseId ? `<a class="all" data-act="go" data-view="browse" data-id="${esc(sec.more.browseId)}" ${sec.more.params ? `data-params="${esc(sec.more.params)}"` : ''}>Tout afficher</a>` : '';
+    const more = sec.more?.browseId === '__history' ? `<a class="all" data-act="go" data-view="history">Tout afficher</a>` : sec.more?.browseId ? `<a class="all" data-act="go" data-view="browse" data-id="${esc(sec.more.browseId)}" ${sec.more.params ? `data-params="${esc(sec.more.params)}"` : ''}>Tout afficher</a>` : '';
     const head = (arrows) => `<div class="shelf-head"><div>${sec.strap ? `<div class="strap">${esc(sec.strap)}</div>` : ''}<h2 class="sh">${esc(sec.title || '')}</h2></div><div style="display:flex;gap:16px;align-items:center">${more}${arrows ? `<div class="arrows"><button class="ib" data-act="scroll-row" data-dir="-1" title="Précédent">${I('chevronLeft')}</button><button class="ib" data-act="scroll-row" data-dir="1" title="Suivant">${I('chevronRight')}</button></div>` : ''}</div></div>`;
     if (sec.kind === 'grid') return `<section class="shelf">${head(true)}<div class="qgrid scroller">${items.map((t) => trk(t, { list: items, mode: 'radio' })).join('')}</div></section>`;
     if (sec.kind === 'list') return `<section class="shelf">${head(false)}<div class="pad">${items.map((t) => trk(t, { list: items, mode: ctx.mode || 'radio' })).join('')}</div></section>`;
@@ -171,6 +171,7 @@
       })].join('')}</div>
       ${!route.params && tiles.length ? `<div class="greet">${greet()}${S.account?.name ? ', ' + esc(S.account.name.split(' ')[0]) : ''}</div><div class="tiles">${tiles.map((t) => { const k = reg({ item: t }); return `<div class="tile" data-k="${k}" data-act="open-item" data-menu="item"><div class="cv">${img(t.thumb)}</div><b>${esc(t.title)}</b><button class="fab" data-act="play-item" title="Lire">${I('play')}</button></div>`; }).join('')}</div>` : ''}
     </div>`);
+    if (!route.params && S.recent.length) add(el, shelf({ kind: 'cards', title: 'Écoutés récemment', items: S.recent.slice(0, 20), more: S.auth.loggedIn ? { browseId: '__history' } : null }));
     add(el, d.sections.map((s) => shelf(s)).join(''));
     let cont = d.cont;
     infinite(el, entry, async () => {
@@ -255,7 +256,7 @@
     const subParts = (h.subtitle || '').split(' • ');
     const kindLabel = subParts[0] || (isAlbum ? 'Album' : 'Playlist');
     const year = subParts.slice(1).join(' • ');
-    const source = { title: h.title, route: { v: 'browse', id: route.id } };
+    const source = { title: h.title, route: { v: 'browse', id: route.id }, thumb: h.thumb, type: isAlbum ? 'album' : 'playlist', subtitle: isAlbum ? (h.strap || 'Album') : 'Playlist' };
     const ctx = { list: tracks, mode: 'list', source };
     entry.play = { tracks, source, h };
     const ctxK = reg({ item: { type: isAlbum ? 'album' : 'playlist', title: h.title, browseId: route.id, play: h.play, thumb: h.thumb }, ctx });
@@ -301,7 +302,7 @@
     for (const s of d.sections) {
       if (s.kind === 'list') {
         const tracks = s.items;
-        const ctx = { list: tracks, mode: 'list', source: { title: h.title, route: { v: 'browse', id: route.id } } };
+        const ctx = { list: tracks, mode: 'list', source: { title: h.title, route: { v: 'browse', id: route.id }, thumb: h.thumb, type: 'artist' } };
         const more = s.more?.browseId ? `<a class="all" data-act="go" data-view="browse" data-id="${esc(s.more.browseId)}">Tout afficher</a>` : '';
         add(el, `<section class="shelf"><div class="shelf-head"><h2 class="sh">${esc(s.title || 'Populaires')}</h2>${more}</div><div class="tbl noalb">${tracks.map((t, i) => tableRow({ ...t, duration: t.plays || t.duration }, i, ctx, false)).join('')}</div></section>`);
       } else add(el, shelf(s));
@@ -328,6 +329,17 @@
       $('#stickyBar').classList.toggle('show', view.scrollTop > 300);
     });
   }, { passive: true });
+
+  /* ---------- Historique (compte YouTube Music) ---------- */
+  VIEWS.history = async (el, route, entry) => {
+    add(el, `<div class="pad" style="padding-top:48px"><h1 style="font-size:clamp(32px,6cqi,64px);font-weight:900;letter-spacing:-.04em;margin:0">Écoutés récemment</h1></div>`);
+    if (S.recent.length) add(el, shelf({ kind: 'cards', title: 'Sur cet ordinateur', items: S.recent }));
+    if (!S.auth.loggedIn) return;
+    skeleton(el);
+    const r = await window.ytm.api('history').catch(() => ({ sections: [] }));
+    unskel(el);
+    add(el, r.sections.map((s) => s.items.every((i) => i.type === 'song') ? `<section class="shelf"><div class="shelf-head"><h2 class="sh">${esc(s.title || '')}</h2></div><div class="pad">${s.items.map((t) => trk(t, { list: s.items, mode: 'radio' })).join('')}</div></section>` : shelf(s)).join(''));
+  };
 
   /* ---------- Paroles ---------- */
   VIEWS.lyrics = async (el, route, entry) => {
@@ -357,15 +369,14 @@
       <h3>Apparence</h3>
       <div class="set"><div class="l"><b>Couleur d'accent</b><small>Boutons lecture, titre en cours, progression</small></div><div class="swatches">${ACCENTS.map(([n, c]) => `<button class="sw ${st.accent === c ? 'on' : ''}" style="background:${c}" title="${n}" data-act="accent" data-c="${c}"></button>`).join('')}</div></div>
       <h3>Overlay</h3>
-      <div class="set"><div class="l"><b>Raccourci de l'overlay</b><small>Fonctionne partout, même quand l'appli est cachée. Clique puis appuie sur ta combinaison.</small></div><button class="keybox" id="keybox" data-act="record-key">${esc(S.keyLabel || st.overlayKey)}</button></div>
-      <div class="set"><div class="l"><b>Masquer l'overlay quand je clique ailleurs</b><small>Sinon il reste affiché jusqu'au prochain raccourci (tu peux aussi l'épingler)</small></div>${sw('overlayAutoHide', st.overlayAutoHide)}</div>
-      <div class="set"><div class="l"><b>Ouvrir l'overlay maintenant</b></div><button class="outline" data-act="overlay">Ouvrir</button></div>
+      <div class="set"><div class="l"><b>Afficher l'overlay</b><small>Il reste à l'écran en permanence, même quand l'appli est fermée. Redimensionne-le en tirant sur ses bords.</small></div><button class="outline" data-act="overlay">Afficher / masquer</button></div>
+      <div class="set"><div class="l"><b>Overlay toujours au premier plan</b><small>Il reste par-dessus les autres fenêtres (aussi réglable avec l'épingle de l'overlay)</small></div>${sw('overlayOnTop', st.overlayOnTop)}</div>
       <h3>Application</h3>
       <div class="set"><div class="l"><b>La croix réduit dans la zone de notification</b><small>La musique continue quand tu fermes la fenêtre</small></div>${sw('closeToTray', st.closeToTray)}</div>
       <div class="set"><div class="l"><b>Lancer au démarrage de Windows</b><small>Démarre en arrière-plan, prêt pour l'overlay</small></div>${sw('startWithWindows', st.startWithWindows)}</div>
       <div class="set"><div class="l"><b>Notification à chaque nouveau titre</b><small>Seulement quand l'appli n'est pas au premier plan</small></div>${sw('notifications', st.notifications)}</div>
       <h3>Raccourcis clavier</h3>
-      <div class="kbd"><kbd>Espace</kbd><span>Lecture / pause</span><kbd>Ctrl + →  /  Ctrl + ←</kbd><span>Titre suivant / précédent</span><kbd>Ctrl + ↑  /  Ctrl + ↓</kbd><span>Volume</span><kbd>Ctrl + L</kbd><span>Rechercher</span><kbd>Alt + ←  /  Alt + →</kbd><span>Page précédente / suivante</span><kbd>Ctrl + S</kbd><span>Aléatoire</span><kbd>Ctrl + R</kbd><span>Répéter</span><kbd>${esc(S.keyLabel || '')}</kbd><span>Overlay (partout dans Windows)</span><kbd>Touches multimédia</kbd><span>Lecture, suivant, précédent</span></div>
+      <div class="kbd"><kbd>Espace</kbd><span>Lecture / pause</span><kbd>Ctrl + →  /  Ctrl + ←</kbd><span>Titre suivant / précédent</span><kbd>Ctrl + ↑  /  Ctrl + ↓</kbd><span>Volume</span><kbd>Ctrl + L</kbd><span>Rechercher</span><kbd>Alt + ←  /  Alt + →</kbd><span>Page précédente / suivante</span><kbd>Ctrl + S</kbd><span>Aléatoire</span><kbd>Ctrl + R</kbd><span>Répéter</span><kbd>Touches multimédia</kbd><span>Lecture, suivant, précédent</span></div>
       <h3>À propos</h3><div style="color:var(--sub)">YouTube Music pour Windows · version ${esc(S.version || '')}<br>Interface non officielle. Tes données restent sur ton PC et sur ton compte YouTube.</div>
     </div>`);
   };
@@ -472,7 +483,7 @@
       }
       return run(window.ytm.cmd('playSong', it, { title: 'Radio · ' + it.title }));
     }
-    const source = { title: it.title, route: it.browseId ? { v: 'browse', id: it.browseId } : null };
+    const source = { title: it.title, route: it.browseId ? { v: 'browse', id: it.browseId } : null, thumb: it.thumb, type: it.type, subtitle: it.subtitle };
     if (S.queue.source?.route?.id && S.queue.source.route.id === it.browseId) return window.ytm.cmd('toggle');
     if (it.play?.playlistId || it.play?.videoId) return run(window.ytm.cmd('playEndpoint', it.play, source));
     if (it.type === 'artist') return playArtist(it.browseId, it.title, false);
@@ -487,7 +498,7 @@
   async function playArtist(id, title, radio) {
     const d = await window.ytm.api('browse', id);
     const ep = radio ? (d.header?.radio || d.header?.shuffle) : (d.header?.shuffle || d.header?.radio);
-    if (ep) return run(window.ytm.cmd('playEndpoint', ep, { title: (radio ? 'Radio · ' : '') + (title || d.header?.title), route: { v: 'browse', id } }));
+    if (ep) return run(window.ytm.cmd('playEndpoint', ep, { title: (radio ? 'Radio · ' : '') + (title || d.header?.title), route: { v: 'browse', id }, thumb: d.header?.thumb, type: 'artist' }));
     const list = d.sections.find((s) => s.kind === 'list');
     if (list) return run(window.ytm.cmd('playList', list.items, 0, { title, route: { v: 'browse', id } }));
   }
@@ -733,8 +744,8 @@
     'play-page': () => { const e = H.list[H.i]; if (S.queue.source?.route?.id === e.route.id) return window.ytm.cmd('toggle'); const p = e.play; if (!p) return; if (p.h?.play) run(window.ytm.cmd('playEndpoint', p.h.play, p.source)); else run(window.ytm.cmd('playList', p.tracks, 0, p.source)); },
     'shuffle-page': async () => { const p = H.list[H.i].play; if (!p) return; if (p.h?.play?.playlistId) return run(window.ytm.cmd('playEndpoint', { playlistId: p.h.play.playlistId }, p.source, { shuffle: true })); await window.ytm.cmd('playList', p.tracks, Math.floor(Math.random() * p.tracks.length), p.source); window.ytm.cmd('setShuffle', true); },
     'sticky-play': () => { const e = H.list[H.i]; if (e.play) ACT['play-page'](); else { const a = $('.actions [data-act="play-artist"]', e.el); a && a.click(); } },
-    'play-artist': (el) => { const it = got(el)?.item; if (S.queue.source?.route?.id === it.browseId) return window.ytm.cmd('toggle'); const h = it.header; const ep = h?.shuffle || h?.radio; if (ep) run(window.ytm.cmd('playEndpoint', ep, { title: it.title, route: { v: 'browse', id: it.browseId } })); else playArtist(it.browseId, it.title); },
-    'radio-artist': (el) => { const it = got(el)?.item; const ep = it.header?.radio; if (ep) run(window.ytm.cmd('playEndpoint', ep, { title: 'Radio · ' + it.title, route: { v: 'browse', id: it.browseId } })); },
+    'play-artist': (el) => { const it = got(el)?.item; if (S.queue.source?.route?.id === it.browseId) return window.ytm.cmd('toggle'); const h = it.header; const ep = h?.shuffle || h?.radio; if (ep) run(window.ytm.cmd('playEndpoint', ep, { title: it.title, route: { v: 'browse', id: it.browseId }, thumb: h?.thumb, type: 'artist' })); else playArtist(it.browseId, it.title); },
+    'radio-artist': (el) => { const it = got(el)?.item; const ep = it.header?.radio; if (ep) run(window.ytm.cmd('playEndpoint', ep, { title: 'Radio · ' + it.title, route: { v: 'browse', id: it.browseId }, thumb: it.header?.thumb, type: 'artist' })); },
     subscribe: async (el) => { const on = el.dataset.on !== '1'; try { await window.ytm.api('subscribe', el.dataset.ch, on); el.dataset.on = on ? '1' : '0'; el.textContent = on ? 'Abonné' : "S'abonner"; el.classList.toggle('on', on); } catch { toast('Connecte-toi pour t\'abonner'); } },
     'scroll-row': (el) => { const row = el.closest('.shelf').querySelector('.scroller'); row.scrollBy({ left: (+el.dataset.dir) * row.clientWidth * 0.85, behavior: 'smooth' }); },
     toggle: () => window.ytm.cmd('toggle'), next: () => window.ytm.cmd('next'), prev: () => window.ytm.cmd('prev'),
@@ -823,7 +834,7 @@
     if (patch.keyLabel) S.keyLabel = patch.keyLabel;
     const a = okColor(S.settings.accent); if (a) document.documentElement.style.setProperty('--accent', a);
     document.body.classList.toggle('side-mini', !!S.settings.sidebarCollapsed);
-    $('#overlayBtn').dataset.tip = $('#bOverlay').dataset.tip = `Overlay (${S.keyLabel || S.settings.overlayKey})`;
+    $('#overlayBtn').dataset.tip = $('#bOverlay').dataset.tip = "Afficher / masquer l'overlay";
     $$('.sw').forEach((s) => s.classList.toggle('on', s.dataset.c === S.settings.accent));
     if ($('#keybox') && !recording) $('#keybox').textContent = S.keyLabel || S.settings.overlayKey;
     if (save) window.ytm.setSettings(patch);
@@ -881,6 +892,7 @@
   window.ytm.on('login-blocked', () => openLogin(true));
 
   /* ---------- Démarrage ---------- */
+  window.ytm.on('recent', (r) => { S.recent = Array.isArray(r) ? r : []; });
   window.ytm.on('player', onPlayer);
   window.ytm.on('queue', onQueue);
   window.ytm.on('toast', (t) => toast(t.text));
@@ -890,6 +902,7 @@
 
   (async () => {
     const st = await window.ytm.getState();
+    S.recent = await window.ytm.getRecent().catch(() => []) || [];
     S.version = st.version; S.keyLabel = st.keyLabel;
     applySettings(st.settings);
     onQueue(st.queue); onPlayer(st.player);

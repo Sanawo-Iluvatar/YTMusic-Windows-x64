@@ -6,7 +6,7 @@
   --accent-hi: color-mix(in srgb, var(--accent) 82%, white);
   --bg: #000; --panel: #121212; --elev: #1f1f1f; --elev2: #2a2a2a; --hover: rgba(255,255,255,.07); --hover2: rgba(255,255,255,.1);
   --text: #fff; --sub: #b3b3b3; --mute: #7a7a7a; --line: rgba(255,255,255,.1);
-  --side: 300px; --right: 0px; --gap: 8px; --bar: 76px; --top: 56px;
+  --side: 300px; --right: 0px; --gap: 8px; --bar: 76px; --top: 72px;
   --page: #3a3a3a;
   --ease: cubic-bezier(.3,0,0,1);
   color-scheme: dark;
@@ -42,7 +42,7 @@ img.f { opacity: 0; transition: opacity .35s ease; }
 img.f.ok { opacity: 1; }
 
 /* ---------- Barre du haut ---------- */
-#top { grid-area: top; display: grid; grid-template-columns: 1fr minmax(0, 560px) 1fr; align-items: center; gap: 12px; -webkit-app-region: drag; padding-right: 150px; }
+#top { grid-area: top; padding-top: 8px; display: grid; grid-template-columns: 1fr minmax(0, 560px) 1fr; align-items: center; gap: 12px; -webkit-app-region: drag; padding-right: 150px; }
 #top button, #top input, #top label, .suggest { -webkit-app-region: no-drag; }
 .top-left { display: flex; align-items: center; gap: 8px; padding-left: 8px; }
 .logo { width: 28px; height: 28px; margin-right: 10px; }
