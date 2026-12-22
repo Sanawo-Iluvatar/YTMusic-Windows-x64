@@ -13,7 +13,7 @@ img { display: block; }
 
 .card { position: relative; height: 100vh; overflow: hidden; background: #121212; display: flex; flex-direction: column; padding: 0 16px 12px; }
 .bg { position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 85%, #000) 0%, color-mix(in srgb, var(--c) 35%, #121212) 46%, #121212 78%); transition: background .6s ease; z-index: 0; }
-.card > *:not(.bg) { position: relative; z-index: 1; }
+.card > :where(:not(.bg)) { position: relative; z-index: 1; }
 
 .head { display: flex; align-items: center; gap: 6px; height: 44px; -webkit-app-region: drag; margin: 0 -6px; }
 .head .logo { width: 18px; height: 18px; margin: 0 4px 0 6px; }
@@ -107,18 +107,33 @@ body.paused .eq i { animation-play-state: paused; }
   .play .ic { width: 18px; height: 18px; }
 }
 @media (max-height: 175px) {
-  .card { flex-direction: row; flex-wrap: wrap; align-content: center; gap: 0 10px; padding: 0 10px; }
-  .card > .head { position: absolute; inset: 0; height: auto; margin: 0; z-index: 3; pointer-events: none; }
-  .card > .head .ib { pointer-events: auto; }
+  .card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 0 14px 0 10px; -webkit-app-region: drag; }
+  .card > .head { position: absolute; top: 4px; right: 6px; left: auto; height: 22px; margin: 0; z-index: 3; gap: 2px; opacity: 0; transition: opacity .15s; }
+  .card:hover > .head { opacity: 1; }
   .head > *:not(.ib) { display: none; }
-  .head .ib { position: absolute; top: 4px; width: 22px; height: 22px; z-index: 2; }
-  .head #close { right: 4px; } .head #open { right: 28px; } .head #pin { right: 52px; }
-  .now { flex: 1 1 auto; margin: 0; order: 1; padding-right: 70px; }
-  .btns { order: 2; margin: 0; gap: 6px; }
-  .btns #shuffle, .btns #repeat { display: none; }
-  .prog { order: 3; flex-basis: 100%; margin-top: 4px; }
-  .prog .time { display: none; }
+  .head .ib { width: 22px; height: 22px; background: rgba(0,0,0,.45); }
+  .head .ib .ic { width: 12px; height: 12px; }
+  .head .ib.on::after { display: none; }
+  .now { display: contents; }
+  .cover { width: min(72px, calc(100vh - 22px)); height: min(72px, calc(100vh - 22px)); border-radius: 6px; grid-column: 1; }
+  .meta { grid-column: 2; position: relative; z-index: 1; }
+  .now > * { position: relative; z-index: 1; }
+  .title { font-size: 15px; -webkit-line-clamp: 1; -webkit-app-region: drag; }
   .like { display: none; }
+  .btns { grid-column: 3; margin: 0; gap: 4px; }
+  .btns #shuffle, .btns #repeat { display: none; }
+  .btns .ib { width: 32px; height: 32px; }
+  .btns .big2 .ic { width: 18px; height: 18px; }
+  .play { width: 40px; height: 40px; box-shadow: none; }
+  .play .ic { width: 18px; height: 18px; }
+  .prog { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; gap: 0; height: 10px; align-items: flex-end; }
+  .prog .time { display: none; }
+  .prog .range { height: 10px; align-items: flex-end; }
+  .prog .rail { height: 3px; border-radius: 0; transition: height .12s; }
+  .prog .range:hover .rail, .prog .range.drag .rail { height: 6px; }
+  .prog .knob { display: none; }
 }
+@media (max-height: 175px) and (max-width: 300px) { .btns #prev { display: none; } }
+@media (max-height: 120px) { .artist { font-size: 12px; } .title { font-size: 14px; } }
 @media (min-width: 560px) and (min-height: 480px) { .title { font-size: 22px; } }
 button, .range, input, .cover, .it, .search, .title, .artist { -webkit-app-region: no-drag; }

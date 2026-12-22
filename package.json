@@ -1,7 +1,7 @@
 {
   "name": "ytmusic-windows",
   "productName": "YouTube Music",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Appli YouTube Music pour Windows avec interface façon Spotify et overlay global",
   "main": "src/main.js",
   "author": "Sanawo-Iluvatar",

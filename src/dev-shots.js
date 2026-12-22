@@ -26,7 +26,7 @@ module.exports = async function shots({ mainWin, overlay, showOverlay, queue }) 
   mainWin.webContents.send('login-blocked', {}); await wait(800); await snap(mainWin, '14-connexion');
   showOverlay(); await wait(1200); await snap(overlay, '12-overlay');
   await overlay.webContents.executeJavaScript(`(()=>{const q=document.querySelector('#q'); q.value='stro'; q.dispatchEvent(new Event('input'));})()`); await wait(900); await snap(overlay, '13-overlay-recherche');
-  for (const [w, h] of [[380, 330], [380, 230], [460, 140], [640, 640]]) { overlay.setSize(w, h); await wait(500); await snap(overlay, `15-overlay-${w}x${h}`); }
+  for (const [w, h] of [[380, 230], [460, 140], [330, 110], [280, 96]]) { overlay.setSize(w, h); await wait(500); await snap(overlay, `15-overlay-${w}x${h}`); }
   nav({ v: 'history' }); await wait(1000); await snap(mainWin, '16-historique');
   const errs = await js(`window.__errs || []`);
   fs.writeFileSync(path.join(dir, 'errors.json'), JSON.stringify(errs || [], null, 1));
