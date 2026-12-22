@@ -850,7 +850,7 @@
     d.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="lgT">
       <button class="ib modal-x" data-act="close-login" title="Fermer">${I('close')}</button>
       <h2 id="lgT">Connecte ton compte YouTube Music</h2>
-      ${blocked ? '<p class="warn">Google a refusé la connexion dans la fenêtre de l\'appli. Pas de souci : cette méthode-ci marche à tous les coups.</p>' : ''}
+      ${blocked ? '<p class="warn">Google a refusé la connexion dans la fenêtre de l\'appli. Utilise plutôt la méthode ci-dessous.</p>' : ''}
       <p class="lead">Google bloque les connexions directes dans les applis comme celle-ci. On récupère donc la session de ton navigateur, où tu es déjà connecté. Ça prend une minute, une seule fois.</p>
       <ol class="steps">
         <li><b>Ouvre YouTube Music dans ton navigateur</b> (Chrome, Edge ou Firefox) et vérifie que tu es connecté.<button class="outline" data-act="open-browser">Ouvrir dans mon navigateur</button></li>
