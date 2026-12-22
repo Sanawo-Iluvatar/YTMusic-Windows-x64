@@ -425,7 +425,7 @@
     $('#bQueue').classList.toggle('on', S.right === 'queue');
     $('#bNow').classList.toggle('on', S.right === 'now');
     window.ytm.setSettings({ rightPanel: S.right });
-    renderRight();
+    S.nowKey = null; renderRight();
   }
   function renderRight() {
     const r = $('#right');
@@ -445,7 +445,10 @@
         <div class="now-t"><div><b>${esc(cur.title)}</b><small>${artistLinks(cur)}</small></div><button class="ib np-like ${S.player.like === 'LIKE' ? 'on' : ''}" data-act="like" title="Titres likés">${I(S.player.like === 'LIKE' ? 'heartFill' : 'heart')}</button></div>
         ${lid ? `<div class="box"><b>Paroles</b><div style="white-space:pre-wrap;font-weight:700;font-size:16px;line-height:1.5;max-height:180px;overflow:hidden;-webkit-mask:linear-gradient(#000 60%,transparent)">${ly ? esc(ly.text.split('\n').slice(0, 9).join('\n')) : '…'}</div><button class="outline" data-act="lyrics" style="margin-top:12px">Afficher les paroles</button></div>` : ''}
         ${nx ? `<div class="box"><b>À suivre</b>${qrow(nx, q.index + 1)}</div>` : ''}` : '<div class="empty" style="padding:40px 8px">Rien en lecture.</div>'}</div>`;
-      if (lid && !ly) window.ytm.api('lyrics', lid).then((x) => { if (x) { S.lyricsCache.set(lid, x); if (S.right === 'now') renderRight(); } }).catch(() => {});
+      if (lid && !ly && !S.lyricsPending?.has(lid)) {
+        (S.lyricsPending = S.lyricsPending || new Set()).add(lid);
+        window.ytm.api('lyrics', lid).then((x) => { S.lyricsCache.set(lid, x || { text: 'Pas de paroles disponibles.', source: '' }); if (S.right === 'now') renderRight(); }).catch(() => {}).finally(() => S.lyricsPending.delete(lid));
+      }
     }
   }
   function qrow(t, i, isCurrent) {
@@ -540,7 +543,8 @@
     $('#npArtist').querySelector('.ad-tag')?.remove();
     if (p.ad) $('#npArtist').insertAdjacentHTML('afterbegin', '<span class="ad-tag">Pub</span>');
     $('#tDur').textContent = fmt(p.d);
-    if (S.right === 'now') renderRight();
+    const nowKey = [uid, p.like, p.lyricsId, S.queue.items[S.queue.index + 1]?.uid].join('|');
+    if (S.right === 'now' && nowKey !== S.nowKey) { S.nowKey = nowKey; renderRight(); }
     const e = H.list[H.i];
     if (e?.route.v === 'lyrics' && p.lyricsId && !e.lyricsFor) go({ v: 'lyrics', fresh: true }, { replace: true });
   }
@@ -836,6 +840,7 @@
     document.body.classList.toggle('side-mini', !!S.settings.sidebarCollapsed);
     $('#overlayBtn').dataset.tip = $('#bOverlay').dataset.tip = "Afficher / masquer l'overlay";
     $$('.sw').forEach((s) => s.classList.toggle('on', s.dataset.c === S.settings.accent));
+    $$('.switch[data-key]').forEach((sw) => { const on = !!S.settings[sw.dataset.key]; sw.classList.toggle('on', on); sw.setAttribute('aria-checked', on); });
     if ($('#keybox') && !recording) $('#keybox').textContent = S.keyLabel || S.settings.overlayKey;
     if (save) window.ytm.setSettings(patch);
   }

@@ -354,7 +354,8 @@
       const p = P();
       if (!p || !p.getPlayerState) return null;
       return { s: p.getPlayerState(), t: p.getCurrentTime() || 0, d: p.getDuration() || 0, id: p.getVideoData?.()?.video_id || '',
-        ad: p.classList.contains('ad-showing'), vol: p.getVolume?.() ?? 100, muted: !!p.isMuted?.() };
+        ad: p.classList.contains('ad-showing'), vol: p.getVolume?.() ?? 100, muted: !!p.isMuted?.(),
+        err: (() => { try { const r = p.getPlayerResponse?.(); const id = p.getVideoData?.()?.video_id; return r && r.videoDetails?.videoId === id ? (r.playabilityStatus?.status || null) : null; } catch { return null; } })() };
     },
   };
 
